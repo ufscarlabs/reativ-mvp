@@ -1,0 +1,21 @@
+{
+  "name": "reativ-mvp",
+  "version": "0.1.0",
+  "description": "reativ.ai — MVP: gestão de atestados e afastamentos do recebimento ao retorno",
+  "type": "module",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "seed": "node src/seed.js --reset",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": "22.x"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.12.0",
+    "@libsql/client": "^0.15.15",
+    "@vercel/functions": "^3.11.3"
+  }
+}
