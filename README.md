@@ -2,7 +2,7 @@
 
 > **Seu atestado entra. Seu processo sai resolvido.**
 
-O MVP da reativ.ai cuida do atestado médico desde o recebimento até o retorno efetivo do colaborador ao trabalho. Ele foi desenhado a partir das entrevistas com AZZO, SSO Med, MSO, Rosaves e Edscha. O valor do produto está em **coordenar prazos e pendências**, não só em ler o documento. Para isso, o MVP funciona sem integrações e protege o dado clínico.
+O MVP da reativ.ai cuida do atestado médico desde o recebimento até o retorno efetivo do colaborador ao trabalho. O valor do produto está em **coordenar prazos e pendências**, não só em ler o documento. Para isso, o MVP funciona sem integrações e protege o dado clínico.
 
 **Todos os dados da demonstração são fictícios.** Não carregue dados reais sem o contrato de tratamento de dados (DPA) e a revisão jurídica.
 
@@ -16,25 +16,6 @@ npm start          # http://localhost:3000 (o primeiro start cria a base fictíc
 npm run seed       # apaga e recria a base fictícia
 npm test           # regras, antifraude e segregação LGPD de ponta a ponta
 ```
-
-## Publicar na Vercel
-
-Na Vercel o código roda como função (`api/index.js`), que liga e desliga sozinha. Por isso o banco fica no **Turso** (SQLite na nuvem, plano gratuito), e não num arquivo.
-
-1. **Turso:** crie uma conta em turso.tech e um banco chamado `reativ` na região **AWS US East (Virginia)**, a mesma das funções da Vercel (`iad1`). Copie a URL do banco (`libsql://...turso.io`) e gere um token.
-2. **Chave mestra:** gere 64 caracteres hex com `openssl rand -hex 32` ou `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Guarde essa chave: sem ela, os CIDs já gravados ficam ilegíveis.
-3. **Vercel:** *Add New → Project*, importe o repositório do GitHub e, antes de clicar em *Deploy*, abra *Environment Variables* e crie:
-
-| Variável | Valor |
-|---|---|
-| `TURSO_DATABASE_URL` | URL do banco (`libsql://...`) |
-| `TURSO_AUTH_TOKEN` | token do Turso |
-| `REATIV_MASTER_KEY` | a chave do passo 2 |
-| `ANTHROPIC_API_KEY` | opcional, para ler fotos reais |
-
-Framework Preset: **Other**. Build e Output ficam em branco. O primeiro acesso cria a base fictícia (alguns segundos). O botão **⟲ Recriar demonstração** no painel do DP recria os dados com datas a partir do dia de hoje, útil antes de apresentar.
-
-A rotina de prazos e lembretes, que no servidor local roda de hora em hora, na Vercel roda no máximo uma vez por hora, disparada pelos próprios acessos.
 
 ### Contas de demonstração (senha `demo123`)
 
