@@ -618,19 +618,24 @@ PAGES.exportar = async () => {
 // ───────────── relatório de valor ─────────────
 PAGES.valor = async () => {
   const r = await api('/api/relatorio-valor');
-  const custoHora = 35;
-  const economia = r.horas_economizadas * custoHora + r.valor_transferido_inss_60d;
-  const custoPeriodo = r.custo_mensal * (r.periodo_dias / 30);
-  const roi = custoPeriodo ? economia / custoPeriodo : 0;
+  const roi = r.retorno_sobre_custo;
+  const lucro = r.resultado_cliente >= 0;
   $('#view').innerHTML = `<div class="top"><div><h1>Relatório de valor</h1><div class="muted">O que a reativ.ai entregou para a ${esc(r.empresa)} nos últimos ${r.periodo_dias} dias — base para a decisão de preço do piloto.</div></div></div>
-    <div class="grid g3">
-      <div class="card"><div class="muted">Economia estimada no período</div><div class="roi">${moeda(economia)}</div>
-        <div class="small muted">horas de DP × R$ ${custoHora}/h + dias transferidos ao INSS pela regra de 60 dias</div></div>
-      <div class="card"><div class="muted">Custo da ferramenta no período</div><div class="roi" style="color:var(--text)">${moeda(custoPeriodo)}</div>
+    <div class="grid g4">
+      <div class="card"><div class="muted">Economia estimada no período</div><div class="roi">${moeda(r.economia_total)}</div>
+        <div class="small muted">soma das ${r.alavancas.length} fontes de economia abaixo</div></div>
+      <div class="card"><div class="muted">Custo da ferramenta no período</div><div class="roi" style="color:var(--text)">${moeda(r.custo_periodo)}</div>
         <div class="small muted">${num(r.funcionarios_ativos)} funcionários × ${moeda(r.preco_por_funcionario)}/mês × ${(r.periodo_dias / 30).toFixed(1)} mês(es)</div></div>
+      <div class="card"><div class="muted">${lucro ? 'Ganho líquido do cliente' : 'Prejuízo do cliente'}</div><div class="roi" style="color:${lucro ? 'var(--brand)' : 'var(--danger)'}">${moeda(r.resultado_cliente)}</div>
+        <div class="small muted">economia − custo no mesmo período</div></div>
       <div class="card"><div class="muted">Retorno sobre o custo</div><div class="roi" style="color:${roi >= 1 ? 'var(--brand)' : 'var(--warn)'}">${roi.toFixed(1)}×</div>
-        <div class="small muted">economia ÷ custo no mesmo período. Não inclui multas evitadas nem horas de gestores — medir no piloto.</div></div>
+        <div class="small muted">cada R$ 1 pago volta como R$ ${roi.toFixed(2).replace('.', ',')}</div></div>
     </div>
+    <div class="card flush" style="margin-top:14px"><div class="head"><h2>De onde vem a economia</h2></div>
+      <table><thead><tr><th>Fonte</th><th>Cálculo</th><th style="text-align:right">Valor</th><th style="text-align:right">% do total</th></tr></thead>
+      <tbody>${r.alavancas.map((a) => `<tr><td><b>${esc(a.nome)}</b></td><td class="small muted">${esc(a.detalhe)}</td><td class="mono" style="text-align:right">${moeda(a.valor)}</td>
+        <td class="mono" style="text-align:right">${r.economia_total ? Math.round((a.valor / r.economia_total) * 100) : 0}%</td></tr>`).join('')}
+      <tr><td><b>Total</b></td><td></td><td class="mono" style="text-align:right"><b>${moeda(r.economia_total)}</b></td><td></td></tr></tbody></table></div>
     <div class="grid g4" style="margin-top:14px">
       ${kpi(r.atestados_processados, 'Atestados processados')}${kpi(r.horas_economizadas, 'Horas de DP economizadas')}
       ${kpi(r.tempo_medio_validacao_s + 's', 'Tempo médio de conferência')}${kpi(r.mensagens_agente, 'Mensagens enviadas pelo agente')}
@@ -641,7 +646,9 @@ PAGES.valor = async () => {
     <div class="card" style="margin-top:14px"><h2>Premissas (ajustar com dados reais do piloto)</h2><ul class="small">
       <li>Processo manual: ${r.minutos_manuais_premissa} min por atestado (receber, conferir, digitar em ponto/folha/eSocial, avisar gestor, acompanhar). Medir no "antes" do piloto.</li>
       <li>Com a reativ.ai: tempo real de conferência medido na tela de validação + 2 min de lançamento assistido.</li>
-      <li>Salário-dia médio ilustrativo: ${moeda(r.premissa_salario_dia)} (R$ 2.900/30). Substituir pela folha real.</li>
+      <li>Custo da hora do DP: ${moeda(r.custo_hora_dp)} (salário + encargos). Salário-dia médio do colaborador: ${moeda(r.premissa_salario_dia)}. Substituir pela folha real.</li>
+      <li>Atestado irregular barrado: os dias que ele cobriria deixam de ser abonados (${r.dias_nao_abonados} dia(s) no período). Só conta atestado rejeitado pelo DP após o checklist antifraude.</li>
+      <li>Fora da conta (potencial extra): multas evitadas no eSocial, horas dos gestores com a escala e redução de absenteísmo.</li>
       <li>Dados 100% fictícios. Valores servem para demonstrar o cálculo, não como resultado validado.</li></ul></div>`;
 };
 

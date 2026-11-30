@@ -52,6 +52,15 @@ test('DP nunca recebe CID e não abre imagem de atestado com dado clínico', asy
   assert.equal(saudeRota.status, 403);
 });
 
+test('no cenário de demonstração o cliente sai no lucro e a soma das fontes bate', async () => {
+  const dp = await login('dp@reativ.demo');
+  const r = await (await dp('/api/relatorio-valor')).json();
+  const soma = r.alavancas.reduce((s, a) => s + a.valor, 0);
+  assert.ok(Math.abs(soma - r.economia_total) < 0.05);
+  assert.ok(r.economia_total > r.custo_periodo, `economia ${r.economia_total} <= custo ${r.custo_periodo}`);
+  assert.ok(r.alavancas.every((a) => a.valor >= 0));
+});
+
 test('Saúde vê o CID e o acesso fica auditado', async () => {
   const s = await login('saude@reativ.demo');
   const casos = await (await s('/api/saude/casos')).json();

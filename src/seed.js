@@ -3,7 +3,7 @@
 import { getDb, resetDb, q } from './db.js';
 import { hashPassword } from './crypto.js';
 import { hoje, addDias, agoraISO } from './dates.js';
-import { receberAtestado, validarAtestado, marcarEsocialEnviado, agendarAso, confirmarRetorno, marcarLancados, recalcularTudo, registrarResultadoAso, lerArquivo, eventos } from './services.js';
+import { receberAtestado, validarAtestado, marcarEsocialEnviado, agendarAso, confirmarRetorno, marcarLancados, recalcularTudo, registrarResultadoAso, rejeitarAtestado, lerArquivo, eventos } from './services.js';
 import { atestadoSVG } from './demo-docs.js';
 
 export const SENHA_DEMO = 'demo123';
@@ -107,6 +107,23 @@ async function montar(quiet) {
     await at(fid, { inicio: ini, dias: 1 + Math.floor(rnd() * 3), cid: rnd() < 0.4 ? pick(['J06.9', 'A09', 'K52.9', 'R51', 'J11.1']) : null, medico: Math.floor(rnd() * 6) });
   }
 
+  // ── volume realista: ~130 atestados em 80 dias para 300 pessoas (≈ 5 dias de ausência/ano por pessoa) ──
+  for (let k = 0; k < 75; k++) {
+    const fid = 36 + Math.floor(rnd() * 264);
+    const ini = addDias(H, -(8 + Math.floor(rnd() * 70)));
+    await at(fid, { inicio: ini, dias: 1 + Math.floor(rnd() * 4), cid: rnd() < 0.35 ? pick(['J06.9', 'A09', 'K52.9', 'R51', 'J11.1', 'M54.5']) : null, medico: Math.floor(rnd() * 6) });
+  }
+  // Atestados irregulares que o checklist sinalizou e o DP rejeitou (CRM inexistente, CRM cancelado, rasura)
+  const irregulares = [
+    ['999999', true, 3], ['789012', false, 5], ['999999', false, 2], ['789012', true, 4], ['111111', true, 3], ['999999', true, 5],
+    ['789012', false, 3], ['111111', false, 4], ['999999', true, 2], ['789012', true, 5], ['111111', false, 3], ['999999', false, 4],
+  ];
+  for (const [crm, rasura, dias] of irregulares) {
+    const fid = 36 + Math.floor(rnd() * 264);
+    const a = await at(fid, { inicio: addDias(H, -(10 + Math.floor(rnd() * 65))), dias, crm, rasura, validar: false, medico: crm === '789012' ? 6 : 0 });
+    await rejeitarAtestado(a.id, crm === '789012' ? 'CRM com registro cancelado' : 'CRM não encontrado e sinais de edição — colaborador orientado a reenviar', dp);
+  }
+
   // ── cenários-chave da demonstração ──
   // A) Chegando ao 15º dia — alerta e orientação de perícia
   await at(11, { inicio: addDias(H, -13), dias: 20, cid: 'F32.1', medico: 2 });
@@ -115,6 +132,9 @@ async function montar(quiet) {
   // C) Mesma causa em 60 dias — soma: empresa paga só o que falta para 15
   await at(13, { inicio: addDias(H, -40), dias: 10, cid: 'M54.5', medico: 0 });
   await at(13, { inicio: addDias(H, -3), dias: 8, cid: 'M54.5', medico: 1 });
+  // C2) Segundo caso de mesma causa em 60 dias (já encerrado)
+  await at(29, { inicio: addDias(H, -50), dias: 12, cid: 'M54.5', medico: 2 });
+  await at(29, { inicio: addDias(H, -20), dias: 7, cid: 'M54.5', medico: 3 });
   // D) 30 dias, termina hoje — ASO de retorno agendado para hoje à tarde, retorno amanhã
   await at(14, { inicio: addDias(H, -29), dias: 30, cid: 'S62.5', natureza: 'acidente_trabalho', medico: 4 });
   // E) Terminou há 2 dias, aguardando ASO de retorno (agendado para amanhã)

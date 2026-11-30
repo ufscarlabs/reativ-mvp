@@ -393,15 +393,37 @@ export async function relatorioValor(empresaId) {
   const msgs = (await q.get(`SELECT COUNT(*) n FROM mensagens m JOIN funcionarios f ON f.id = m.funcionario_id
       WHERE f.empresa_id = ? AND m.direcao = 'out' AND m.autor = 'agente'`, empresaId)).n;
   const fraudes = ats.filter((a) => a.fraude_status === 'conferir').length;
-  const rejeitados = (await q.get(`SELECT COUNT(*) n FROM atestados a JOIN funcionarios f ON f.id = a.funcionario_id
-      WHERE f.empresa_id = ? AND a.status = 'rejeitado'`, empresaId)).n;
-  const salarioDiaMedio = 2900 / 30; // premissa ilustrativa (editar no piloto)
-  const primeiro = ats.reduce((m, a) => (a.recebido_em < m ? a.recebido_em : m), hoje());
+  const rej = await q.all(`SELECT a.* FROM atestados a JOIN funcionarios f ON f.id = a.funcionario_id
+      WHERE f.empresa_id = ? AND a.status = 'rejeitado'`, empresaId);
+  const rejeitados = rej.length;
+  // Atestado rejeitado = dias de ausência que deixam de ser abonados (pagos sem trabalho).
+  const diasNaoAbonados = rej.reduce((s, a) => s + (a.dias > 0 ? a.dias : 0), 0);
+  const salarioDiaMedio = config.salarioMensalMedio / 30; // premissa (editar no piloto)
+  const primeiro = [...ats, ...rej].reduce((m, a) => (a.recebido_em < m ? a.recebido_em : m), hoje());
+  const periodoDias = Math.max(30, diffDias(primeiro.slice(0, 10), hoje()));
+  const custoMensal = nFunc * emp.preco_por_funcionario;
+  const custoPeriodo = custoMensal * (periodoDias / 30);
+  const alavancas = [
+    { chave: 'horas_dp', nome: 'Horas de DP economizadas', detalhe: `${horasEconomizadas.toFixed(1)} h × R$ ${config.custoHoraDp}/h`,
+      valor: +(Math.max(0, horasEconomizadas) * config.custoHoraDp).toFixed(2) },
+    { chave: 'regra_60', nome: 'Dias repassados ao INSS (regra dos 60 dias)', detalhe: `${diasTransferidos60} dia(s) × salário-dia`,
+      valor: +(diasTransferidos60 * salarioDiaMedio).toFixed(2) },
+    { chave: 'fraude', nome: 'Atestados irregulares barrados', detalhe: `${rejeitados} atestado(s), ${diasNaoAbonados} dia(s) não abonados × salário-dia`,
+      valor: +(diasNaoAbonados * salarioDiaMedio).toFixed(2) },
+  ];
+  const economia = alavancas.reduce((s, x) => s + x.valor, 0);
   return {
-    periodo_dias: Math.max(30, diffDias(primeiro.slice(0, 10), hoje())),
+    periodo_dias: periodoDias,
+    custo_periodo: +custoPeriodo.toFixed(2),
+    economia_total: +economia.toFixed(2),
+    resultado_cliente: +(economia - custoPeriodo).toFixed(2),
+    retorno_sobre_custo: custoPeriodo ? +(economia / custoPeriodo).toFixed(2) : 0,
+    alavancas,
+    custo_hora_dp: config.custoHoraDp,
+    dias_nao_abonados: diasNaoAbonados,
     empresa: emp.nome,
     funcionarios_ativos: nFunc,
-    custo_mensal: +(nFunc * emp.preco_por_funcionario).toFixed(2),
+    custo_mensal: +custoMensal.toFixed(2),
     preco_por_funcionario: emp.preco_por_funcionario,
     atestados_processados: ats.length,
     tempo_medio_validacao_s: Math.round(tempoMedio),

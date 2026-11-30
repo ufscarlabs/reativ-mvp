@@ -38,6 +38,8 @@ export const config = {
   },
   // Parâmetros de negócio (editáveis em .env)
   minutosManuaisPorAtestado: Number(process.env.REATIV_MIN_MANUAL || 18),
+  custoHoraDp: Number(process.env.REATIV_CUSTO_HORA_DP || 35),
+  salarioMensalMedio: Number(process.env.REATIV_SALARIO_MEDIO || 2900),
   prazoEntregaHoras: Number(process.env.REATIV_PRAZO_ENTREGA_H || 48),
   diaFechamentoFolha: Number(process.env.REATIV_DIA_FECHAMENTO || 20),
   // Data "hoje" fixável para demos reproduzíveis (YYYY-MM-DD)
